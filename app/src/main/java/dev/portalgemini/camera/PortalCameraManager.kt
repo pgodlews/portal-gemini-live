@@ -11,10 +11,12 @@ import android.graphics.RectF
 import android.graphics.SurfaceTexture
 import android.graphics.YuvImage
 import android.hardware.camera2.*
+import android.hardware.display.DisplayManager
 import android.media.Image
 import android.media.ImageReader
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.Looper
 import android.util.Log
 import android.view.Surface
 import android.view.TextureView
@@ -64,6 +66,9 @@ class PortalCameraManager(
     // while the Portal Go has a portrait-native panel shown in landscape (90) and a 270-degree sensor.
     @Volatile private var displayRotationDegrees: Int = 0
     @Volatile private var frameRotationDegrees: Int = 0
+    @Volatile private var sensorOrientationDegrees: Int = 0
+    private var previewView: TextureView? = null
+    private var displayListener: DisplayManager.DisplayListener? = null
 
     init {
         startBackgroundThread()
@@ -87,8 +92,23 @@ class PortalCameraManager(
 
     @SuppressLint("MissingPermission")
     fun startCamera(textureView: TextureView) {
+        previewView = textureView
+        updateFrameRotation()
         textureView.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
             applyPreviewTransform(v as TextureView)
+        }
+        // A 180-degree turn keeps the view size, so layout callbacks alone would miss it.
+        if (displayListener == null) {
+            val listener = object : DisplayManager.DisplayListener {
+                override fun onDisplayChanged(displayId: Int) {
+                    previewView?.let { view -> view.post { applyPreviewTransform(view) } }
+                }
+                override fun onDisplayAdded(displayId: Int) {}
+                override fun onDisplayRemoved(displayId: Int) {}
+            }
+            (context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager)
+                .registerDisplayListener(listener, Handler(Looper.getMainLooper()))
+            displayListener = listener
         }
         if (textureView.isAvailable) {
             applyPreviewTransform(textureView)
@@ -121,9 +141,10 @@ class PortalCameraManager(
     }
 
     /**
-     * Camera2 renders preview buffers upright for the display's natural orientation, so the
-     * TextureView has to undo the current display rotation (standard Camera2 transform).
-     * At rotation 0 this is the identity, which leaves the Portal+ preview unchanged.
+     * Camera2 renders preview buffers upright for the display's natural orientation, and the
+     * TextureView stretches them to its bounds. This restores the natural aspect ratio, undoes
+     * the current display rotation, and scales to fill (centre crop). It works for portrait-native
+     * panels (Portal Go) and landscape-native ones (Portal+), including a swivelled Portal+ Gen 1.
      */
     private fun applyPreviewTransform(textureView: TextureView) {
         val viewWidth = textureView.width.toFloat()
@@ -133,19 +154,25 @@ class PortalCameraManager(
         displayRotationDegrees = surfaceRotationToDegrees(rotation)
         updateFrameRotation()
 
-        val matrix = Matrix()
+        // Preview content size in the display's natural orientation.
+        val sensorQuarterTurn = sensorOrientationDegrees % 180 != 0
+        val contentWidth = (if (sensorQuarterTurn) PREVIEW_HEIGHT else PREVIEW_WIDTH).toFloat()
+        val contentHeight = (if (sensorQuarterTurn) PREVIEW_WIDTH else PREVIEW_HEIGHT).toFloat()
+        val displayQuarterTurn = displayRotationDegrees % 180 != 0
+        val rotatedWidth = if (displayQuarterTurn) contentHeight else contentWidth
+        val rotatedHeight = if (displayQuarterTurn) contentWidth else contentHeight
+
         val viewRect = RectF(0f, 0f, viewWidth, viewHeight)
         val centerX = viewRect.centerX()
         val centerY = viewRect.centerY()
-        if (rotation == Surface.ROTATION_90 || rotation == Surface.ROTATION_270) {
-            val bufferRect = RectF(0f, 0f, PREVIEW_HEIGHT.toFloat(), PREVIEW_WIDTH.toFloat())
-            bufferRect.offset(centerX - bufferRect.centerX(), centerY - bufferRect.centerY())
-            matrix.setRectToRect(viewRect, bufferRect, Matrix.ScaleToFit.FILL)
-            val scale = maxOf(viewHeight / PREVIEW_HEIGHT, viewWidth / PREVIEW_WIDTH)
-            matrix.postScale(scale, scale, centerX, centerY)
-            matrix.postRotate(90f * (rotation - 2), centerX, centerY)
-        } else if (rotation == Surface.ROTATION_180) {
-            matrix.postRotate(180f, centerX, centerY)
+        val contentRect = RectF(0f, 0f, contentWidth, contentHeight).apply {
+            offset(centerX - centerX(), centerY - centerY())
+        }
+        val matrix = Matrix().apply {
+            setRectToRect(viewRect, contentRect, Matrix.ScaleToFit.FILL)
+            postRotate(-displayRotationDegrees.toFloat(), centerX, centerY)
+            val scale = maxOf(viewWidth / rotatedWidth, viewHeight / rotatedHeight)
+            postScale(scale, scale, centerX, centerY)
         }
         textureView.setTransform(matrix)
     }
@@ -158,6 +185,7 @@ class PortalCameraManager(
         try {
             val chars = cameraManager.getCameraCharacteristics(cameraId)
             val sensor = chars.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0
+            sensorOrientationDegrees = sensor
             val front = chars.get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_FRONT
             frameRotationDegrees = if (front) {
                 (sensor + displayRotationDegrees) % 360
@@ -394,6 +422,11 @@ class PortalCameraManager(
     }
 
     fun release() {
+        displayListener?.let {
+            (context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager).unregisterDisplayListener(it)
+        }
+        displayListener = null
+        previewView = null
         closeCamera()
         stopBackgroundThread()
     }

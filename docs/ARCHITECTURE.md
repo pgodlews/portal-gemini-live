@@ -161,6 +161,6 @@ Diagnostics omit key fragments, tokens, prompts, transcript text, raw protocol m
 
 ## Platform considerations
 
-The app uses Camera2 directly for Portal camera compatibility. CameraX dependencies remain in the build but are not the active capture path. The app targets Android API 29 and compiles against API 35; behavior on other firmware and devices needs device testing.
+The app uses Camera2 directly for Portal camera compatibility. CameraX dependencies remain in the build but are not the active capture path. `PortalDevice` (`util/PortalDevice.kt`) identifies the Portal model, which sets the header badge and whether the activity follows rotation. `PortalCameraManager` turns the TextureView preview upright for the current display rotation and rotates the JPEG frames sent to Gemini using the sensor orientation, so portrait-native panels (Portal Go) and landscape-native ones (Portal+) both show the camera the right way up. The app targets Android API 29 and compiles against API 35; behavior on other firmware and devices needs device testing.
 
 Microphone capture and local HTTP requests use IO coroutines. Camera callbacks and JPEG encoding use a background handler thread. WebSocket callbacks update flows and invoke audio/transcript callbacks. Audio playback uses a queue that is currently unbounded. Hardware echo cancellation depends on device support.

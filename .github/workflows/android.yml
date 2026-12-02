@@ -46,7 +46,7 @@ jobs:
           packages: 'platform-tools platforms;android-35 build-tools;34.0.0'
 
       - name: Build debug APK and run lint
-        run: ./gradlew --no-daemon assembleDebug lintDebug
+        run: ./gradlew --no-daemon assembleDebug lintDebug testDebugUnitTest
 
       - name: Upload debug APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

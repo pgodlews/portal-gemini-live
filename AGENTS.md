@@ -13,7 +13,7 @@ Keep changes focused on the requested task. Follow the surrounding Kotlin and Co
 Use JDK 17 and the included Gradle wrapper. Configure the Android SDK through `ANDROID_HOME` or ignored `local.properties`; never commit machine-specific SDK or JDK paths.
 
 ```bash
-./gradlew assembleDebug lintDebug
+./gradlew assembleDebug lintDebug testDebugUnitTest
 ```
 
 The debug APK is generated at `app/build/outputs/apk/debug/app-debug.apk`. Building does not require a Gemini API key or a connected device. Compilation uses API 35; minimum API is 28 and target API is 29. The older target supports the Portal deployment; its Google Play policy lint finding is intentionally a warning. Do not raise the target SDK merely to silence that warning.

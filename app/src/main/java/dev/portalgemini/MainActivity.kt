@@ -3,6 +3,7 @@ package dev.portalgemini
 import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -28,6 +29,7 @@ import dev.portalgemini.server.ServerMode
 import dev.portalgemini.telemetry.TelemetryManager
 import dev.portalgemini.ui.MainScreen
 import dev.portalgemini.ui.QrCodeDialog
+import dev.portalgemini.util.PortalDevice
 
 class MainActivity : ComponentActivity() {
     companion object {
@@ -105,7 +107,8 @@ class MainActivity : ComponentActivity() {
     }
 
     // Meta Portal persistent top bar inset quirk
-    private val topInsetDp = if (Build.MANUFACTURER.equals("Facebook", true) || Build.MODEL.contains("Portal", true)) 64 else 0
+    private val portalDevice by lazy { PortalDevice.current(this) }
+    private val topInsetDp by lazy { if (portalDevice.isPortal) 64 else 0 }
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -134,6 +137,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         applyImmersiveMode()
+
+        applyOrientationPolicy(intent?.getStringExtra("orientation"))
+        Log.i(TAG, "Device: ${portalDevice.displayName}")
 
         loadPreferences()
         checkAndRequestPermissions()
@@ -294,6 +300,7 @@ class MainActivity : ComponentActivity() {
                     cameraManager.startCamera(textureView)
                 },
                 topInsetDp = topInsetDp,
+                deviceName = portalDevice.displayName,
                 currentFrameIntervalMs = cameraManager.frameIntervalMs
             )
 
@@ -320,7 +327,27 @@ class MainActivity : ComponentActivity() {
         handleIntent(intent)
     }
 
+    /**
+     * Fixed-stand Portals stay in landscape. A swivelling Portal+ Gen 1 or a Portal Mini follows
+     * the system rotation; the app reads the result from the configuration rather than raw sensor
+     * angles, which misread landscape-native panels (lesson from Wormhole Display).
+     * The optional "orientation" intent extra (landscape, portrait or auto) overrides this.
+     */
+    private fun applyOrientationPolicy(override: String?) {
+        requestedOrientation = when (override?.trim()?.lowercase()) {
+            "landscape" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            "portrait" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+            "auto" -> ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
+            else -> if (PortalDevice.followsRotation(this, portalDevice)) {
+                ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
+            } else {
+                ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            }
+        }
+    }
+
     private fun handleIntent(intent: Intent?) {
+        intent?.getStringExtra("orientation")?.let { applyOrientationPolicy(it) }
         val apiKeyExtra = intent?.getStringExtra("api_key") ?: intent?.getStringExtra("key")
         val modelExtra = intent?.getStringExtra("model")
         val voiceExtra = intent?.getStringExtra("voice")

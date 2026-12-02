@@ -97,7 +97,8 @@ fun SettingsDialog(
             color = Color(0xFF1E1F24),
             contentColor = Color.White,
             modifier = Modifier
-                .width(680.dp)
+                .widthIn(max = 680.dp)
+                .fillMaxWidth()
                 .padding(16.dp)
         ) {
             Column(

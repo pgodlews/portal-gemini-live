@@ -25,7 +25,7 @@ Model, voice, camera frame rate, and system prompt settings. The API key is hidd
 - Voice conversations with interruption support and live subtitles, on Gemini 4 Live by default.
 - Adjustable thinking level (Minimal, Low, Medium, High). Minimal is the fastest; higher levels reason before speaking and add latency.
 - Camera2 preview and optional camera streaming at 0.5, 1, or 2 FPS.
-- Works on Portal Go as well as Portal+: the camera preview and the frames sent to Gemini are rotated to match the display.
+- Detects the Portal model and shows it in the header. The camera preview and the frames sent to Gemini are rotated to match the display.
 - Gemini is told whether the camera is on, including when it is toggled mid-session, so in voice-only mode it says it cannot see you instead of guessing.
 - Voice-only mode, microphone mute, and automatic camera pause.
 - Conversation history and local QR-based transcript export.
@@ -57,9 +57,23 @@ Build from source using the included Gradle wrapper:
 
 The APK is written to `app/build/outputs/apk/debug/app-debug.apk`. No API key is needed to build. Generated binaries, local settings, and signing keys are excluded from Git.
 
+## Supported devices
+
+The app identifies the model from its build codename, or from the model name and panel size, in the same way as [Wormhole Display](https://github.com/pgodlews/wormhole-display).
+
+| Device | Codename | Orientation | Tested |
+| --- | --- | --- | --- |
+| Portal+ (Gen 2) | `cipher` | Landscape | Yes (development device) |
+| Portal Go | `terry`, `panam` | Landscape | Yes |
+| Portal+ (Gen 1) | `aloha`, `ohana` | Follows the swivel screen (landscape or portrait) | No |
+| Portal Mini | `omni` | Follows the device (landscape or portrait) | No |
+| Portal TV | `ripley` | Landscape | No; the app needs touch input |
+
+Fixed-stand models are kept in landscape. On the Portal+ (Gen 1) and Portal Mini the app follows the system rotation, which it reads from the configuration rather than raw sensor angles. In portrait, the camera thumbnail becomes portrait-shaped and moves below the telemetry panel. For testing, the launch extra `--es orientation landscape|portrait|auto` overrides this. A Portal Go's camera returns blank frames when the app is forced into portrait.
+
 ## Automated checks
 
-[GitHub Actions](https://github.com/pgodlews/portal-gemini-live/actions/workflows/android.yml) scans source for secrets, validates the Gradle wrapper, builds the debug APK, and runs Android lint on pushes and pull requests. It can also be started manually. Successful runs provide a debug APK artifact; lint reports are retained when available. Artifacts expire after seven days. No Gemini API key or signing secret is required.
+[GitHub Actions](https://github.com/pgodlews/portal-gemini-live/actions/workflows/android.yml) scans source for secrets, validates the Gradle wrapper, builds the debug APK, runs the unit tests, and runs Android lint on pushes and pull requests. It can also be started manually. Successful runs provide a debug APK artifact; lint reports are retained when available. Artifacts expire after seven days. No Gemini API key or signing secret is required.
 
 ## Install and configure
 

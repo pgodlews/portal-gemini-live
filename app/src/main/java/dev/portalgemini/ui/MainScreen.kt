@@ -1,5 +1,6 @@
 package dev.portalgemini.ui
 
+import android.content.res.Configuration
 import android.view.TextureView
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
@@ -15,6 +16,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
@@ -56,6 +58,7 @@ fun MainScreen(
     onUpdateConfig: (LiveConfig, Long, Boolean) -> Unit,
     onBindCameraTexture: (TextureView) -> Unit,
     topInsetDp: Int = 0,
+    deviceName: String = "Portal",
     currentFrameIntervalMs: Long = 1000L
 ) {
     var showSettings by remember { mutableStateOf(false) }
@@ -87,14 +90,19 @@ fun MainScreen(
         }
 
         // 2. Camera View (Fullscreen when streaming, PIP in top-right when paused)
+        // In portrait (a swivelled Portal+ Gen 1 or an upright Portal Mini) the PIP turns
+        // portrait-shaped and sits below the header so it does not cover the telemetry panel.
+        val isPortrait = LocalConfiguration.current.orientation == Configuration.ORIENTATION_PORTRAIT
         val cameraModifier = if (isCameraStreaming) {
             Modifier.fillMaxSize()
         } else {
-            val cameraWidth = if (isCameraExpanded) 420.dp else 220.dp
-            val cameraHeight = if (isCameraExpanded) 280.dp else 140.dp
+            val longSide = if (isCameraExpanded) 420.dp else 220.dp
+            val shortSide = if (isCameraExpanded) 280.dp else 140.dp
+            val cameraWidth = if (isPortrait) shortSide else longSide
+            val cameraHeight = if (isPortrait) longSide else shortSide
             Modifier
                 .align(Alignment.TopEnd)
-                .padding(top = 80.dp, end = 32.dp)
+                .padding(top = if (isPortrait) 320.dp else 80.dp, end = 32.dp)
                 .size(width = cameraWidth, height = cameraHeight)
                 .clip(RoundedCornerShape(18.dp))
                 .background(Color(0xFF14151B))
@@ -210,7 +218,9 @@ fun MainScreen(
             // App Branding & Telemetry HUD
             Column(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.widthIn(max = 560.dp)
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .widthIn(max = 560.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -236,7 +246,7 @@ fun MainScreen(
                         color = Color(0xFF1E212B)
                     ) {
                         Text(
-                            text = "Portal+ Smart Display",
+                            text = deviceName,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                             style = MaterialTheme.typography.labelSmall,
                             color = Color(0xFF9AA0A6)
