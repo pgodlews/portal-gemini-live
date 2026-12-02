@@ -25,6 +25,8 @@ Model, voice, camera frame rate, and system prompt settings. The API key is hidd
 - Voice conversations with interruption support and live subtitles, on Gemini 4 Live by default.
 - Adjustable thinking level (Minimal, Low, Medium, High). Minimal is the fastest; higher levels reason before speaking and add latency.
 - Camera2 preview and optional camera streaming at 0.5, 1, or 2 FPS.
+- Works on Portal Go as well as Portal+: the camera preview and the frames sent to Gemini are rotated to match the display.
+- Gemini is told whether the camera is on, including when it is toggled mid-session, so in voice-only mode it says it cannot see you instead of guessing.
 - Voice-only mode, microphone mute, and automatic camera pause.
 - Conversation history and local QR-based transcript export.
 - On-device settings and QR-based phone setup.

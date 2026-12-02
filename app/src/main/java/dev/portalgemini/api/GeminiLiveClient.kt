@@ -187,11 +187,16 @@ class GeminiLiveClient(
                     }
                     put("generationConfig", generationConfig)
 
-                    if (config.systemPrompt.isNotBlank()) {
+                    // The default prompt says Gemini can see through the camera, so state the camera's
+                    // real status; otherwise it claims to see the user in voice-only sessions.
+                    val instructionText = listOf(config.systemPrompt.trim(), cameraStatusNote(!config.voiceOnly))
+                        .filter { it.isNotBlank() }
+                        .joinToString("\n\n")
+                    if (instructionText.isNotBlank()) {
                         val systemInstruction = JSONObject().apply {
                             val parts = JSONArray().apply {
                                 val part = JSONObject().apply {
-                                    put("text", config.systemPrompt)
+                                    put("text", instructionText)
                                 }
                                 put(part)
                             }
@@ -210,6 +215,40 @@ class GeminiLiveClient(
             Log.e(TAG, "Error creating setup message (${e.javaClass.simpleName})")
             _errorMessage.value = "Failed to create setup message. Check your settings."
             setStatus(ConnectionStatus.ERROR)
+        }
+    }
+
+    private fun cameraStatusNote(cameraOn: Boolean): String = if (cameraOn) {
+        "Camera status: ON. You receive a camera frame about once per second and can describe what it shows."
+    } else {
+        "Camera status: OFF. You cannot see the user or their surroundings. If asked what you see, say the camera is off and you can only hear them."
+    }
+
+    /**
+     * Tells the model the camera was switched on or off mid-session, as context only
+     * (turnComplete = false), so it does not reply to the note itself.
+     */
+    fun sendCameraStatus(cameraOn: Boolean) {
+        if (_status.value != ConnectionStatus.CONNECTED) return
+        val ws = webSocket ?: return
+        try {
+            val json = JSONObject().apply {
+                put("clientContent", JSONObject().apply {
+                    put("turns", JSONArray().apply {
+                        put(JSONObject().apply {
+                            put("role", "user")
+                            put("parts", JSONArray().apply {
+                                put(JSONObject().apply { put("text", "[System note] ${cameraStatusNote(cameraOn)}") })
+                            })
+                        })
+                    })
+                    put("turnComplete", false)
+                })
+            }
+            ws.send(json.toString())
+            Log.i(TAG, "Sent camera status update: ${if (cameraOn) "on" else "off"}")
+        } catch (e: Exception) {
+            Log.e(TAG, "Error sending camera status", e)
         }
     }
 

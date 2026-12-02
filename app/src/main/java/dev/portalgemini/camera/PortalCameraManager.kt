@@ -2,8 +2,12 @@ package dev.portalgemini.camera
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.ImageFormat
+import android.graphics.Matrix
 import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.SurfaceTexture
 import android.graphics.YuvImage
 import android.hardware.camera2.*
@@ -56,6 +60,11 @@ class PortalCameraManager(
 
     var cameraId: String = DEFAULT_CAMERA_ID
 
+    // Display rotation in degrees (0/90/180/270), read from the preview view. The Portal+ runs at 0,
+    // while the Portal Go has a portrait-native panel shown in landscape (90) and a 270-degree sensor.
+    @Volatile private var displayRotationDegrees: Int = 0
+    @Volatile private var frameRotationDegrees: Int = 0
+
     init {
         startBackgroundThread()
     }
@@ -78,15 +87,22 @@ class PortalCameraManager(
 
     @SuppressLint("MissingPermission")
     fun startCamera(textureView: TextureView) {
+        textureView.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+            applyPreviewTransform(v as TextureView)
+        }
         if (textureView.isAvailable) {
+            applyPreviewTransform(textureView)
             openCameraWithTexture(textureView.surfaceTexture!!)
         } else {
             textureView.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                 override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
+                    applyPreviewTransform(textureView)
                     openCameraWithTexture(surface)
                 }
 
-                override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) {}
+                override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) {
+                    applyPreviewTransform(textureView)
+                }
                 override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
                     closeCamera()
                     return true
@@ -97,12 +113,84 @@ class PortalCameraManager(
         }
     }
 
+    private fun surfaceRotationToDegrees(rotation: Int): Int = when (rotation) {
+        Surface.ROTATION_90 -> 90
+        Surface.ROTATION_180 -> 180
+        Surface.ROTATION_270 -> 270
+        else -> 0
+    }
+
+    /**
+     * Camera2 renders preview buffers upright for the display's natural orientation, so the
+     * TextureView has to undo the current display rotation (standard Camera2 transform).
+     * At rotation 0 this is the identity, which leaves the Portal+ preview unchanged.
+     */
+    private fun applyPreviewTransform(textureView: TextureView) {
+        val viewWidth = textureView.width.toFloat()
+        val viewHeight = textureView.height.toFloat()
+        if (viewWidth <= 0f || viewHeight <= 0f) return
+        val rotation = textureView.display?.rotation ?: Surface.ROTATION_0
+        displayRotationDegrees = surfaceRotationToDegrees(rotation)
+        updateFrameRotation()
+
+        val matrix = Matrix()
+        val viewRect = RectF(0f, 0f, viewWidth, viewHeight)
+        val centerX = viewRect.centerX()
+        val centerY = viewRect.centerY()
+        if (rotation == Surface.ROTATION_90 || rotation == Surface.ROTATION_270) {
+            val bufferRect = RectF(0f, 0f, PREVIEW_HEIGHT.toFloat(), PREVIEW_WIDTH.toFloat())
+            bufferRect.offset(centerX - bufferRect.centerX(), centerY - bufferRect.centerY())
+            matrix.setRectToRect(viewRect, bufferRect, Matrix.ScaleToFit.FILL)
+            val scale = maxOf(viewHeight / PREVIEW_HEIGHT, viewWidth / PREVIEW_WIDTH)
+            matrix.postScale(scale, scale, centerX, centerY)
+            matrix.postRotate(90f * (rotation - 2), centerX, centerY)
+        } else if (rotation == Surface.ROTATION_180) {
+            matrix.postRotate(180f, centerX, centerY)
+        }
+        textureView.setTransform(matrix)
+    }
+
+    /**
+     * ImageReader frames are not rotated by the camera, so frames sent to Gemini are turned
+     * upright here from the sensor orientation and display rotation (same rule as CameraX).
+     */
+    private fun updateFrameRotation() {
+        try {
+            val chars = cameraManager.getCameraCharacteristics(cameraId)
+            val sensor = chars.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0
+            val front = chars.get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_FRONT
+            frameRotationDegrees = if (front) {
+                (sensor + displayRotationDegrees) % 360
+            } else {
+                (sensor - displayRotationDegrees + 360) % 360
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not read camera orientation", e)
+            frameRotationDegrees = 0
+        }
+    }
+
+    private fun rotateJpeg(jpeg: ByteArray, degrees: Int): ByteArray {
+        if (degrees == 0) return jpeg
+        val source = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size) ?: return jpeg
+        val rotated = Bitmap.createBitmap(
+            source, 0, 0, source.width, source.height,
+            Matrix().apply { postRotate(degrees.toFloat()) }, true
+        )
+        val out = ByteArrayOutputStream()
+        rotated.compress(Bitmap.CompressFormat.JPEG, 70, out)
+        if (rotated !== source) rotated.recycle()
+        source.recycle()
+        return out.toByteArray()
+    }
+
     @SuppressLint("MissingPermission")
     private fun openCameraWithTexture(surfaceTexture: SurfaceTexture) {
         surfaceTexture.setDefaultBufferSize(PREVIEW_WIDTH, PREVIEW_HEIGHT)
         previewSurface = Surface(surfaceTexture)
 
         setupImageReader()
+        updateFrameRotation()
 
         try {
             Log.i(TAG, "Opening Camera ID $cameraId directly via Camera2")
@@ -168,7 +256,7 @@ class PortalCameraManager(
             val yuvImage = YuvImage(nv21, ImageFormat.NV21, image.width, image.height, null)
             val out = ByteArrayOutputStream()
             yuvImage.compressToJpeg(Rect(0, 0, image.width, image.height), 70, out)
-            out.toByteArray()
+            rotateJpeg(out.toByteArray(), frameRotationDegrees)
         } catch (e: Exception) {
             Log.e(TAG, "Error converting image to JPEG", e)
             null

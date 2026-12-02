@@ -113,7 +113,22 @@ class MainActivity : ComponentActivity() {
         val audioGranted = permissions[Manifest.permission.RECORD_AUDIO] == true
         val cameraGranted = permissions[Manifest.permission.CAMERA] == true
         Log.i(TAG, "Permissions result: audio=$audioGranted, camera=$cameraGranted")
+        // An overlapping request can return an empty result; wait for the real answer.
+        if (pendingStartAfterPermission && permissions.isNotEmpty()) {
+            pendingStartAfterPermission = false
+            if (hasMicPermission()) {
+                localErrorMessage = null
+                startLiveSession()
+            }
+        }
     }
+
+    // A Live session started without microphone access connects but never hears the user,
+    // so a start waits for the permission result instead.
+    private var pendingStartAfterPermission = false
+
+    private fun hasMicPermission(): Boolean =
+        ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -263,6 +278,7 @@ class MainActivity : ComponentActivity() {
                 onToggleCamera = {
                     val isNowStreaming = cameraManager.toggleStreaming()
                     currentConfig = currentConfig.copy(voiceOnly = !isNowStreaming)
+                    liveClient.sendCameraStatus(isNowStreaming)
                 },
                 onUpdateConfig = { newConfig, newFrameInterval, newShowTelemetry ->
                     currentConfig = newConfig
@@ -379,6 +395,14 @@ class MainActivity : ComponentActivity() {
     private fun startLiveSession() {
         if (currentConfig.apiKey.isBlank()) {
             localErrorMessage = "Please configure your Gemini API Key in Settings (gear icon)"
+            return
+        }
+
+        if (!hasMicPermission()) {
+            Log.w(TAG, "Microphone permission missing; not starting Live session")
+            localErrorMessage = "Gemini Live needs microphone access. Tap Allow, or turn on Microphone for Gemini Live in Android Settings > Apps."
+            pendingStartAfterPermission = true
+            checkAndRequestPermissions()
             return
         }
 
