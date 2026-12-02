@@ -32,7 +32,7 @@ flowchart LR
     Prefs --> Client
 ```
 
-The client uses the `v1alpha` `BidiGenerateContent` endpoint. The API key is a query parameter on the TLS WebSocket request. The setup message selects audio responses, a voice and model, transcription, and an optional system prompt. Both text and binary WebSocket frames are decoded as JSON.
+The client uses the `v1beta` `BidiGenerateContent` endpoint, as Google's Gemini 4 Live samples do. The API key is a query parameter on the TLS WebSocket request. The setup message selects audio responses, a voice and model, transcription, and an optional system prompt. For Gemini 4 models with a Low, Medium or High thinking level, it also sends `thinkingConfig` (`thinkingLevel`, `includeThoughts`); Minimal omits it, which is the fast default. Both text and binary WebSocket frames are decoded as JSON.
 
 Audio and camera sends are gated on the connected state. Muting audio stops transmission but retains local capture for amplitude visualization. Camera standby stops frame transmission while retaining the local preview. Incoming interruption events flush playback. Transcript state remains in memory until exported or cleared.
 

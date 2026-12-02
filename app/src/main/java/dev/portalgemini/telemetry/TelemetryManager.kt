@@ -45,7 +45,7 @@ class TelemetryManager(private val context: Context) {
     private var currentCameraMode = CameraMode.STANDBY
 
     // Model, voice and frame rate config
-    private var model: String = "models/gemini-3.8-live"
+    private var model: String = dev.portalgemini.api.LiveConfig.DEFAULT_MODEL
     private var voice: String = "Puck"
     private var frameIntervalMs: Long = 1000L
 

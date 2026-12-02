@@ -102,6 +102,7 @@ fun TelemetryOverlay(
                     val displayModel = when {
                         telemetry.model.contains("gemini-2.5-flash-native-audio") -> "gemini-2.5-flash-native-audio"
                         telemetry.model.contains("gemini-2.5-flash") -> "gemini-2.5-flash"
+                        telemetry.model.contains("gemini-4-live") -> "gemini-4-live"
                         telemetry.model.contains("gemini-3.8-live-extended-thinking") -> "gemini-3.8-live (Thinking)"
                         telemetry.model.contains("gemini-3.8-live") -> "gemini-3.8-live"
                         else -> telemetry.model.removePrefix("models/").removeSuffix("-latest")

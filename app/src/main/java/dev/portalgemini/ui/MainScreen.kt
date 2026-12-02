@@ -264,7 +264,8 @@ fun MainScreen(
                     ConnectionStatus.CONNECTED -> when {
                         isThinking -> Pair(Color(0xFFAB47BC), "Thinking...")
                         !isCameraStreaming -> Pair(Color(0xFF00BFA5), "Live · Voice Only")
-                        config.isExtendedThinking -> Pair(Color(0xFF34A853), "Live (Deep Reasoning)")
+                        config.supportsThinkingLevel && !config.thinkingLevel.equals("minimal", ignoreCase = true) ->
+                            Pair(Color(0xFF34A853), "Live · Thinking ${config.thinkingLevel.replaceFirstChar { it.uppercase() }}")
                         else -> Pair(Color(0xFF34A853), "Live · Voice + Camera")
                     }
                     ConnectionStatus.ERROR -> Pair(Color(0xFFEA4335), "Connection Error")

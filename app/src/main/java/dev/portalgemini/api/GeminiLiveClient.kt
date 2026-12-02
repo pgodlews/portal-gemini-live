@@ -23,17 +23,23 @@ enum class ConnectionStatus {
 
 data class LiveConfig(
     val apiKey: String,
-    val model: String = "models/gemini-3.8-live",
+    val model: String = DEFAULT_MODEL,
     val voice: String = "Puck",
     val systemPrompt: String = "You are Gemini, a helpful and friendly AI assistant running on a Meta Portal smart display. You can see through the camera and hear through the microphones. Keep answers conversational, natural, and concise.",
     val voiceOnly: Boolean = false,
-    val thinkingLevel: String = "high"
+    val thinkingLevel: String = "minimal"
 ) {
+    companion object {
+        const val DEFAULT_MODEL = "models/gemini-4-live"
+        val THINKING_LEVELS = listOf("minimal", "low", "medium", "high")
+    }
+
     val isVoiceOnly: Boolean
         get() = voiceOnly
 
-    val isExtendedThinking: Boolean
-        get() = model.contains("extended-thinking", ignoreCase = true)
+    /** Gemini 4 Live accepts thinkingConfig.thinkingLevel; Gemini 3.8 Live rejects it. */
+    val supportsThinkingLevel: Boolean
+        get() = model.contains("gemini-4", ignoreCase = true)
 }
 
 class GeminiLiveClient(
@@ -47,7 +53,7 @@ class GeminiLiveClient(
 ) {
     companion object {
         private const val TAG = "GeminiLiveClient"
-        private const val BASE_URL = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContent"
+        private const val BASE_URL = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent"
     }
 
     private var webSocket: WebSocket? = null
@@ -168,10 +174,13 @@ class GeminiLiveClient(
                         }
                         put("speechConfig", speechConfig)
 
-                        // Note: thinking_level is NOT supported for gemini-3.8-live per API docs (it features native interleaved reasoning)
-                        if (config.isExtendedThinking && !modelName.contains("gemini-3.8", ignoreCase = true)) {
+                        // Gemini 4 Live: MINIMAL (or omitted) is the fast default; LOW/MEDIUM/HIGH add reasoning.
+                        // Gemini 3.8 Live rejects thinkingConfig entirely, so only send it to models that accept it.
+                        val level = config.thinkingLevel.trim().uppercase()
+                        if (config.supportsThinkingLevel && level in setOf("LOW", "MEDIUM", "HIGH")) {
                             val thinkingConfig = JSONObject().apply {
-                                put("thinkingLevel", config.thinkingLevel.lowercase())
+                                put("thinkingLevel", level)
+                                put("includeThoughts", true)
                             }
                             put("thinkingConfig", thinkingConfig)
                         }

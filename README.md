@@ -4,6 +4,8 @@
 
 An unofficial Android client for real-time voice and camera conversations with Google's Gemini Live API, built for Meta Portal smart displays. Developed on a Meta Portal+ Gen 2 running Android 10.
 
+It now runs on **Gemini 4 Live** (`gemini-4-live`), Google's native-audio Live model released on 2 December 2026, which replaces Gemini 3.8 Live and 3.8 Live Extended Thinking.
+
 ## Screenshots
 
 ### Live conversation
@@ -20,7 +22,8 @@ Model, voice, camera frame rate, and system prompt settings. The API key is hidd
 
 ## Features
 
-- Voice conversations with interruption support and live subtitles.
+- Voice conversations with interruption support and live subtitles, on Gemini 4 Live by default.
+- Adjustable thinking level (Minimal, Low, Medium, High). Minimal is the fastest; higher levels reason before speaking and add latency.
 - Camera2 preview and optional camera streaming at 0.5, 1, or 2 FPS.
 - Voice-only mode, microphone mute, and automatic camera pause.
 - Conversation history and local QR-based transcript export.
@@ -68,7 +71,7 @@ adb shell am start -n dev.portalgemini/.MainActivity
 Alternatively, `./scripts/install.sh` builds, copies the debug APK to `dist/`, installs it, and launches the app. Keep only the intended device connected when using that script.
 
 1. Open **Settings** on the Portal and enter your own key from [Google AI Studio](https://aistudio.google.com/).
-2. Choose a model and voice available to your account. The current source defaults to `models/gemini-3.8-live`; availability is not guaranteed, and Settings supports a custom model ID.
+2. Choose a model and voice available to your account. The current source defaults to `models/gemini-4-live`; availability is not guaranteed, and Settings supports a custom model ID. Saved Gemini 3.8 Live settings are moved to Gemini 4 Live on first launch. Choose a thinking level in Settings; it is sent only to Gemini 4 models, because Gemini 3.8 Live rejects it.
 3. Choose whether to start in voice-only mode, then tap **Start Gemini Live**.
 4. Open conversation history to export a transcript when needed.
 

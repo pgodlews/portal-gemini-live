@@ -24,7 +24,7 @@ data class TelemetryData(
     val cameraCostUsd: Double = 0.0,
     val cameraFramesSent: Int = 0,
     val cameraMode: CameraMode = CameraMode.STANDBY,
-    val model: String = "models/gemini-3.8-live",
+    val model: String = "models/gemini-4-live",
     val voice: String = "Puck",
     val frameIntervalMs: Long = 1000L
 ) {

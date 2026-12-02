@@ -183,7 +183,7 @@ class PortalHttpServer(
                     val body = String(bodyChars, 0, readTotal)
                     val json = JSONObject(body)
                     val apiKey = json.optString("apiKey", "").trim()
-                    val model = json.optString("model", "models/gemini-3.8-live").trim()
+                    val model = json.optString("model", dev.portalgemini.api.LiveConfig.DEFAULT_MODEL).trim()
                     val voice = json.optString("voice", "Aoede").trim()
 
                     if (apiKey.isNotBlank()) {
@@ -276,7 +276,7 @@ class PortalHttpServer(
     // --- HTML TEMPLATES ---
 
     private fun buildSetupHtml(cfg: LiveConfig?): String {
-        val currentModel = cfg?.model ?: "models/gemini-3.8-live"
+        val currentModel = cfg?.model ?: dev.portalgemini.api.LiveConfig.DEFAULT_MODEL
         val currentVoice = cfg?.voice ?: "Puck"
 
         return """
@@ -424,7 +424,7 @@ class PortalHttpServer(
                 <div class="form-group">
                     <label for="model">Model</label>
                     <select id="model">
-                        <option value="models/gemini-3.8-live" selected>gemini-3.8-live (Recommended)</option>
+                        <option value="models/gemini-4-live" selected>gemini-4-live (Recommended)</option>
                     </select>
                 </div>
 

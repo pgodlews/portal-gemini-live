@@ -191,7 +191,7 @@ class MainActivity : ComponentActivity() {
             },
             onThought = { thought ->
                 runOnUiThread {
-                    Log.d(TAG, "Gemini 3.8 Live Interleaved Reasoning trace: $thought")
+                    Log.d(TAG, "Received thinking trace (${thought.length} chars)")
                 }
             },
             onTurnComplete = {
@@ -442,10 +442,10 @@ class MainActivity : ComponentActivity() {
     private fun loadPreferences() {
         val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val apiKey = prefs.getString(KEY_API_KEY, "") ?: ""
-        var model = prefs.getString(KEY_MODEL, "models/gemini-3.8-live") ?: "models/gemini-3.8-live"
-        if (model.contains("gemini-2.0") || model.contains("gemini-3.1")) {
-            model = "models/gemini-3.8-live"
-        }
+        val storedModel = prefs.getString(KEY_MODEL, LiveConfig.DEFAULT_MODEL) ?: LiveConfig.DEFAULT_MODEL
+        // Gemini 4 Live replaces gemini-3.8-live and gemini-3.8-live-extended-thinking (and older Live models).
+        val migrateModel = listOf("gemini-2.0", "gemini-3.1", "gemini-3.8-live").any { storedModel.contains(it) }
+        val model = if (migrateModel) LiveConfig.DEFAULT_MODEL else storedModel
         val voice = prefs.getString(KEY_VOICE, "Puck") ?: "Puck"
         val prompt = prefs.getString(
             KEY_SYSTEM_PROMPT,
@@ -453,7 +453,13 @@ class MainActivity : ComponentActivity() {
         ) ?: ""
         val frameInterval = prefs.getLong(KEY_FRAME_INTERVAL, 1000L)
         val voiceOnly = prefs.getBoolean(KEY_VOICE_ONLY, false)
-        val thinkingLevel = prefs.getString(KEY_THINKING_LEVEL, "high") ?: "high"
+        // 3.8 Live ignored the stored level, so start migrated users on the fast default unless they
+        // were on the extended-thinking variant.
+        val thinkingLevel = when {
+            migrateModel && storedModel.contains("extended-thinking") -> "high"
+            migrateModel -> "minimal"
+            else -> prefs.getString(KEY_THINKING_LEVEL, "minimal") ?: "minimal"
+        }
         showTelemetry = prefs.getBoolean(KEY_SHOW_TELEMETRY, true)
         autoSwitchCamera = prefs.getBoolean(KEY_AUTO_SWITCH_CAMERA, prefs.getBoolean(KEY_AUTO_SWITCH_VISION, true))
         if (::cameraManager.isInitialized) {

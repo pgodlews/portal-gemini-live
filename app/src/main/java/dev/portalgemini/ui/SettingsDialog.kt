@@ -79,10 +79,10 @@ fun SettingsDialog(
     val availableModels = remember {
         listOf(
             ModelOption(
-                id = "models/gemini-3.8-live",
-                displayName = "Gemini 3.8 Live (Recommended)",
+                id = "models/gemini-4-live",
+                displayName = "Gemini 4 Live (Recommended)",
                 badge = "Voice + Vision",
-                description = "Ultra-low latency audio-to-audio dialogue with native interleaved reasoning"
+                description = "Latest native-audio model with adjustable thinking and a larger voice library"
             )
         )
     }
@@ -266,7 +266,7 @@ fun SettingsDialog(
                                     onValueChange = { selectedModel = it },
                                     modifier = Modifier.fillMaxWidth(),
                                     singleLine = true,
-                                    placeholder = { Text("e.g. models/gemini-3.8-live") },
+                                    placeholder = { Text("e.g. models/gemini-4-live") },
                                     colors = OutlinedTextFieldDefaults.colors(
                                         focusedBorderColor = Color(0xFF4285F4),
                                         unfocusedBorderColor = Color(0xFF3C4043),
@@ -279,8 +279,8 @@ fun SettingsDialog(
                     }
                 }
 
-                // Gemini 3.8 Live Info Note
-                if (selectedModel.contains("gemini-3.8-live")) {
+                // Gemini 4 Live Info Note
+                if (selectedModel.contains("gemini-4-live")) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = Color(0xFF1E2838),
@@ -292,7 +292,7 @@ fun SettingsDialog(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "✨ Gemini 3.8 Live features native interleaved reasoning. Internal thoughts and speech plan in real-time with zero reasoning latency.",
+                                text = "✨ Gemini 4 Live is fastest on Minimal thinking. Low, Medium and High add reasoning before it speaks, at the cost of latency.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Color(0xFF90CAF9)
                             )
@@ -300,13 +300,13 @@ fun SettingsDialog(
                     }
                 }
 
-                // Extended Thinking Level Selector (only shown when an older extended-thinking model is selected, not Gemini 3.8)
-                val isExtendedThinking = selectedModel.contains("extended-thinking", ignoreCase = true) && !selectedModel.contains("3.8")
-                if (isExtendedThinking) {
+                // Thinking Level Selector (Gemini 4 Live; Gemini 3.8 Live rejects thinkingConfig)
+                val supportsThinking = selectedModel.contains("gemini-4", ignoreCase = true)
+                if (supportsThinking) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = "Extended Thinking Level",
+                                text = "Thinking Level",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = Color(0xFFB0B3B8)
                             )
@@ -327,7 +327,7 @@ fun SettingsDialog(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            listOf("Low", "Medium", "High").forEach { level ->
+                            listOf("Minimal", "Low", "Medium", "High").forEach { level ->
                                 FilterChip(
                                     selected = thinkingLevel.equals(level, ignoreCase = true),
                                     onClick = { thinkingLevel = level.lowercase() },
